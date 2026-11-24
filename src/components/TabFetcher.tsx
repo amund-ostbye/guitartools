@@ -20,6 +20,13 @@ export default function TabFetcher({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<UgTab | null>(null);
   const [paste, setPaste] = useState("");
+  const [ytInput, setYtInput] = useState("");
+
+  // henter video-ID fra vanlige YouTube-URL-formater
+  const ytId =
+    ytInput.match(
+      /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/,
+    )?.[1] ?? null;
 
   const fetchTab = async () => {
     setLoading(true);
@@ -153,6 +160,39 @@ export default function TabFetcher({
           </div>
         </div>
       )}
+
+      {/* YouTube: søkelenke for hentet låt + innebygd spiller for limt lenke */}
+      <div className="flex flex-col gap-2">
+        {result && (
+          <a
+            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${result.title} ${result.artist}`.trim())}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+          >
+            🔍 Søk etter «{result.title}» på YouTube
+          </a>
+        )}
+        <label htmlFor="yt-url" className="text-sm font-medium">
+          YouTube-video (lim inn lenke for å spille av den her)
+        </label>
+        <input
+          id="yt-url"
+          value={ytInput}
+          onChange={(e) => setYtInput(e.target.value)}
+          placeholder="https://www.youtube.com/watch?v=…"
+          className="w-96 max-w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        {ytId && (
+          <iframe
+            className="aspect-video w-full max-w-2xl rounded-lg border border-zinc-200 dark:border-zinc-800"
+            src={`https://www.youtube-nocookie.com/embed/${ytId}`}
+            title="YouTube-video"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        )}
+      </div>
 
       <details className="text-sm">
         <summary className="cursor-pointer text-zinc-500 dark:text-zinc-400">
