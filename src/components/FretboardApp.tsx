@@ -64,7 +64,9 @@ export default function FretboardApp() {
         </div>
         {!chord && (
           <p className="text-sm text-red-600 dark:text-red-400">
-            Fant ikke akkorden «{input}» — prøv f.eks. D, Bm eller F#maj7.
+            {input.trim().split(/[\s,]+/).filter(Boolean).length > 1
+              ? `«${input.trim()}» er flere akkorder — bruk Progresjon-feltet under for en hel kordgang.`
+              : `Fant ikke akkorden «{input}» — prøv f.eks. D, Bm, F#maj7 eller C/G.`}
           </p>
         )}
       </div>
@@ -110,7 +112,7 @@ export default function FretboardApp() {
             {chord.symbol}
           </span>
           <span className="text-sm text-zinc-500 dark:text-zinc-400">
-            {qualityLabel(chord.quality)}
+            {qualityLabel(chord)}
           </span>
           <div className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1">
             {chord.notes.map((note, i) => (

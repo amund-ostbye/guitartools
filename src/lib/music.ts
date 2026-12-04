@@ -13,19 +13,69 @@ export type ChordInfo = {
   notes: string[]; // akkordtonene uten oktav, f.eks. ["B", "D", "F#"]
   intervals: string[]; // intervallene relativt rot, f.eks. ["1P", "3m", "5P"]
   quality: string; // "Major" | "Minor" | ...
+  type: string; // f.eks. "major seventh", "half-diminished"
 };
 
-// Parser en akkordsymbol (f.eks. "D", "Bm", "F#maj7") — null hvis ugyldig
+// Genererer varianter av et akkordsymbol slik at også uvanlige skrivemåter parses:
+// "AMAJ7" -> "Amaj7", "AΔ7" -> "Amaj7", "Am7-5" -> "Am7b5", "f maj 7" -> "Fmaj7"
+function chordCandidates(raw: string): string[] {
+  const noSpaces = raw.replace(/\s+/g, "");
+  const variants = new Set<string>([noSpaces]);
+  const m = noSpaces.match(/^([A-Ga-g])([#b]?)(.*)$/);
+  if (m) {
+    const root = m[1].toUpperCase() + m[2];
+    variants.add(root + m[3]); // "fmaj7" -> "Fmaj7"
+    variants.add(root + m[3].toLowerCase()); // "AMAJ7" -> "Amaj7"
+  }
+  for (const v of [...variants]) {
+    variants.add(v.replace(/[Δ∆]/g, "maj")); // "AΔ7" -> "Amaj7"
+    variants.add(v.replace(/-5$/, "b5")); // "Am7-5" -> "Am7b5"
+    variants.add(v.replace(/-7$/, "m7")); // "A-7" -> "Am7"
+  }
+  return [...variants];
+}
+
+// Parser progresjonstekst til en liste akkordsymboler.
+// Skilletegn: mellomrom, komma, og frittstående "-" / "|" (f.eks. "D - A - G").
+// Bindestrek INNI en akkord (f.eks. "Am7-5", "A-7") beholdes.
+export function parseProgression(text: string): string[] {
+  const tokens = text.trim().split(/[\s,]+/).filter(Boolean);
+  const result: string[] = [];
+  for (const token of tokens) {
+    if (token === "-" || token === "|") continue; // skilletegn, ikke en akkord
+    if (getChord(token)) {
+      result.push(token);
+      continue;
+    }
+    // "D-A-G" uten mellomrom: del på "-" hvis alle deler er gyldige akkorder
+    const parts = token.split("-").filter(Boolean);
+    if (parts.length > 1 && parts.every((p) => getChord(p))) {
+      result.push(...parts);
+    } else {
+      result.push(token); // ugyldig — beholdes slik at brukeren ser hva som feiler
+    }
+  }
+  return result;
+}
+
+// Parser en akkordsymbol (f.eks. "D", "Bm", "F#maj7", "C/G") — null hvis ugyldig
 export function getChord(input: string): ChordInfo | null {
-  const chord = Chord.get(input.trim());
-  if (chord.empty || chord.notes.length === 0) return null;
-  return {
-    symbol: chord.symbol || input.trim(),
-    root: chord.tonic ?? "",
-    notes: chord.notes,
-    intervals: chord.intervals,
-    quality: chord.quality ?? "",
-  };
+  const raw = input.trim();
+  if (!raw) return null;
+  for (const candidate of chordCandidates(raw)) {
+    const chord = Chord.get(candidate);
+    if (!chord.empty && chord.notes.length > 0) {
+      return {
+        symbol: chord.symbol || candidate,
+        root: chord.tonic ?? "",
+        notes: chord.notes,
+        intervals: chord.intervals,
+        quality: chord.quality ?? "",
+        type: chord.type ?? "",
+      };
+    }
+  }
+  return null;
 }
 
 // Noten (med oktav) på en streng ved et gitt bånd, f.eks. noteAt(0, 2) = "F#2"
@@ -117,11 +167,30 @@ export function droneNotesFor(symbol: string): string[] {
   );
 }
 
-// Norsk navn på akkordkvalitet, f.eks. "Major" -> "dur"
-export function qualityLabel(quality: string): string {
-  if (quality === "Major") return "dur";
-  if (quality === "Minor") return "moll";
-  return quality.toLowerCase();
+// Norsk kortform for akkordtype, f.eks. "major seventh" -> "dur7"
+const TYPE_LABELS: Record<string, string> = {
+  major: "dur",
+  minor: "moll",
+  "major seventh": "dur7",
+  "minor seventh": "moll7",
+  dominant: "7",
+  "dominant seventh": "7",
+  "dominant ninth": "9",
+  "dominant thirteenth": "13",
+  "major ninth": "dur9",
+  "minor ninth": "moll9",
+  "half-diminished": "m7♭5",
+  diminished: "dim",
+  "diminished seventh": "dim7",
+  augmented: "aug",
+  "suspended second": "sus2",
+  "suspended fourth": "sus4",
+  "suspended fourth seventh": "7sus4",
+  "added ninth": "add9",
+};
+
+export function qualityLabel(chord: { quality: string; type: string }): string {
+  return TYPE_LABELS[chord.type] ?? chord.type ?? chord.quality.toLowerCase();
 }
 
 // Farge per intervall: rot = rød, ters = blå, kvint = gul, øvrige = lilla

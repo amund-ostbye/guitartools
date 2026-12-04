@@ -6,11 +6,18 @@ import {
   droneNotesFor,
   fullChordNotes,
   getChord,
+  parseProgression,
   type ChordInfo,
 } from "@/lib/music";
 import { playChordStrum, playClick, startPad, stopPad } from "@/lib/sound";
 
-const PRESETS = ["D A G Bm", "G C D Em", "Am F C G", "Em C G D"];
+const PRESETS = [
+  "D A G Bm",
+  "Fmaj7 Em7 Am7 Am7",
+  "G C D Em",
+  "Am F C G",
+  "Em C G D",
+];
 const BEATS_PER_CHORD = 4; // hver akkord varer én takt (4 slag)
 
 type StrumMode = "off" | "triad" | "full";
@@ -50,8 +57,9 @@ export default function ProgressionPlayer({
   const [playing, setPlaying] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
+  // parseProgression håndterer skilletegn ("D - A - G") og akkorder med "-" ("Am7-5")
   const progression = useMemo(
-    () => progressionText.trim().split(/[\s,\-|]+/).filter(Boolean),
+    () => parseProgression(progressionText),
     [progressionText],
   );
 
@@ -80,7 +88,6 @@ export default function ProgressionPlayer({
   useEffect(() => {
     if (!playing || progression.length === 0) return;
     let cancelled = false;
-    let started = false;
     void (async () => {
       const Tone = await import("tone");
       if (cancelled) return;
@@ -109,14 +116,11 @@ export default function ProgressionPlayer({
         beat += 1;
       }, "4n");
       transport.start(0);
-      started = true;
     })();
     return () => {
       cancelled = true;
-      if (started) {
-        setActiveIndex(null);
-        onActiveChordChange(null);
-      }
+      // Merk: vi nullstiller IKKE aktiv akkord her — ved endring av progresjonen
+      // under avspilling skal halsen beholde siste akkord til neste takt.
       void import("tone").then((Tone) => {
         Tone.getTransport().stop();
         Tone.getTransport().cancel(0);
@@ -125,7 +129,14 @@ export default function ProgressionPlayer({
     };
   }, [playing, progression, onActiveChordChange]);
 
-  const toggle = () => setPlaying((p) => !p);
+  const toggle = () => {
+    if (playing) {
+      // stopp: gå tilbake til manuelt valgt akkord med én gang
+      setActiveIndex(null);
+      onActiveChordChange(null);
+    }
+    setPlaying((p) => !p);
+  };
 
   return (
     <section className="flex w-full max-w-5xl flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
