@@ -216,6 +216,63 @@ export function scaleLabel(scaleType: string): string {
   return SCALE_LABELS_NO[scaleType] ?? scaleType;
 }
 
+export type KeyInfo = { tonic: string; mode: "dur" | "moll" };
+export type ProgressionAnalysis = {
+  key: KeyInfo | null;
+  numerals: (string | null)[]; // romertall per akkord i tonearten (null = ugyldig akkord)
+  scales: string[]; // skala-typer på toneartens rot som inneholder ALLE akkordtonene
+};
+
+const ALL_TONICS = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"];
+const CANDIDATE_SCALES = [
+  "major", "minor", "dorian", "phrygian", "lydian", "mixolydian", "locrian",
+  "major pentatonic", "minor pentatonic", "major blues", "minor blues",
+  "harmonic minor", "melodic minor", "whole tone",
+];
+
+// Analyserer en progresjon: finner toneart, romertall per akkord, og skalaer
+// som passer over alle akkordene kombinert.
+export function analyzeProgression(symbols: string[]): ProgressionAnalysis | null {
+  const parsed = symbols.map(getChord);
+  const chords = parsed.filter((c): c is ChordInfo => c !== null);
+  if (chords.length === 0) return null;
+  const pcs = new Set(chords.flatMap((c) => c.notes));
+
+  // toneart: alle akkordtoner må ligge i skalaen; foretrekk første akkords rot
+  const keys: KeyInfo[] = [];
+  for (const tonic of ALL_TONICS) {
+    for (const mode of ["dur", "moll"] as const) {
+      const scalePcs = new Set(
+        Scale.get(`${tonic} ${mode === "dur" ? "major" : "minor"}`).notes,
+      );
+      if ([...pcs].every((p) => scalePcs.has(p))) keys.push({ tonic, mode });
+    }
+  }
+  let key: KeyInfo | null = null;
+  if (keys.length > 0) {
+    const firstRoot = chords[0].root;
+    key =
+      keys.find((k) => k.tonic === firstRoot && k.mode === "dur") ??
+      keys.find((k) => k.tonic === firstRoot) ??
+      keys.find((k) => k.mode === "dur") ??
+      keys[0];
+  }
+
+  const tonicSymbol = key ? `${key.tonic}${key.mode === "moll" ? "m" : ""}` : "C";
+  const numerals = parsed.map((c) =>
+    c && key ? romanNumeralFor(c.symbol, tonicSymbol) : null,
+  );
+
+  const scales = key
+    ? CANDIDATE_SCALES.filter((st) => {
+        const scalePcs = new Set(Scale.get(`${key.tonic} ${st}`).notes);
+        return [...pcs].every((p) => scalePcs.has(p));
+      })
+    : [];
+
+  return { key, numerals, scales };
+}
+
 // Romertall for en akkord relativt en toneart (1'er), diatonisk:
 // i dur: I ii iii IV V vi vii° — i moll: i ii° III iv v VI VII
 // f.eks. ("C", "Am") -> "III", ("Bm", "Am") -> "ii°", ("G", "C") -> "V".

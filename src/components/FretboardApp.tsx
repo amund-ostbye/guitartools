@@ -6,6 +6,7 @@ import ProgressionPlayer from "./ProgressionPlayer";
 import TabFetcher from "./TabFetcher";
 import CircleOfFifths from "./CircleOfFifths";
 import {
+  analyzeProgression,
   colorForInterval,
   formatInterval,
   getChord,
@@ -53,6 +54,10 @@ export default function FretboardApp() {
   const progressionChords = useMemo(
     () => parseProgression(progressionText),
     [progressionText],
+  );
+  const analysis = useMemo(
+    () => analyzeProgression(progressionChords),
+    [progressionChords],
   );
   // klikk på kvinthjulet -> legg akkorden til på slutten av progresjonen
   const addChord = useCallback((symbol: string) => {
@@ -120,6 +125,36 @@ export default function FretboardApp() {
           onSelectTonic={selectTonic}
         />
       </div>
+
+      {/* analyse av progresjonen */}
+      {analysis && (
+        <section className="flex w-full max-w-5xl flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-4 text-sm dark:border-zinc-800 dark:bg-zinc-950">
+          <h2 className="text-sm font-medium">Analyse av progresjonen</h2>
+          <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+            {progressionChords.join(" – ")}
+          </p>
+          {analysis.key ? (
+            <p>
+              Går i <b>{analysis.key.tonic} {analysis.key.mode}</b>{" "}
+              <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                ({analysis.numerals.map((n) => n ?? "?").join(" – ")})
+              </span>
+            </p>
+          ) : (
+            <p>Fant ingen entydig toneart for alle akkordene.</p>
+          )}
+          {analysis.scales.length > 0 && analysis.key && (
+            <p>
+              Skalaer som passer over alle akkordene:{" "}
+              <b>
+                {analysis.scales
+                  .map((s) => `${analysis.key!.tonic} ${scaleLabel(s)}`)
+                  .join(", ")}
+              </b>
+            </p>
+          )}
+        </section>
+      )}
 
       {/* hent akkorder fra ultimate guitar */}
       <TabFetcher
