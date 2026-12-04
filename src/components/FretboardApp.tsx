@@ -26,6 +26,7 @@ const MODES: { id: DisplayMode; label: string }[] = [
 export default function FretboardApp() {
   const [input, setInput] = useState("D");
   const [progressionText, setProgressionText] = useState("D A G Bm");
+  const [tonic, setTonic] = useState("C"); // toneart (1'er) valgt i kvinthjulet
   const [displayMode, setDisplayMode] = useState<DisplayMode>("both");
   // aktiv akkord fra progresjonsspilleren — styrer halsen mens den spiller
   const [activeChord, setActiveChord] = useState<ChordInfo | null>(null);
@@ -43,6 +44,11 @@ export default function FretboardApp() {
     setProgressionText((prev) =>
       prev.trim() ? `${prev.trim()} ${symbol}` : symbol,
     );
+  }, []);
+  // velg som 1'er -> sett toneart og vis akkorden på halsen
+  const selectTonic = useCallback((symbol: string) => {
+    setTonic(symbol);
+    setInput(symbol);
   }, []);
 
   return (
@@ -92,7 +98,12 @@ export default function FretboardApp() {
             onProgressionTextChange={setProgressionText}
           />
         </div>
-        <CircleOfFifths onAddChord={addChord} chords={progressionChords} />
+        <CircleOfFifths
+          chords={progressionChords}
+          tonic={tonic}
+          onAddChord={addChord}
+          onSelectTonic={selectTonic}
+        />
       </div>
 
       {/* hent akkorder fra ultimate guitar */}

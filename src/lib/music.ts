@@ -167,6 +167,26 @@ export function droneNotesFor(symbol: string): string[] {
   );
 }
 
+// Romertall for en akkord relativt en toneart (1'er), diatonisk:
+// i dur: I ii iii IV V vi vii° — i moll: i ii° III iv v VI VII
+// f.eks. ("C", "Am") -> "III", ("Bm", "Am") -> "ii°", ("G", "C") -> "V".
+const SEMITONE_TO_DEGREE = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+const DEGREE_LABELS_MAJOR = ["I", "ii", "iii", "IV", "V", "vi", "vii°"];
+const DEGREE_LABELS_MINOR = ["i", "ii°", "III", "iv", "v", "VI", "VII"];
+
+export function romanNumeralFor(
+  chordSymbol: string,
+  tonicSymbol: string,
+): string | null {
+  const chord = getChord(chordSymbol);
+  const tonic = getChord(tonicSymbol);
+  if (!chord || !tonic) return null;
+  const semis = (Note.chroma(chord.root) - Note.chroma(tonic.root) + 12) % 12;
+  const labels =
+    tonic.quality === "Minor" ? DEGREE_LABELS_MINOR : DEGREE_LABELS_MAJOR;
+  return labels[SEMITONE_TO_DEGREE[semis]];
+}
+
 // Norsk kortform for akkordtype, f.eks. "major seventh" -> "dur7"
 const TYPE_LABELS: Record<string, string> = {
   major: "dur",
