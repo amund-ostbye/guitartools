@@ -99,6 +99,7 @@ export default function ProgressionPlayer({
   const strumRef = useRef(strumMode);
   const patternRef = useRef(pattern);
   const swingRef = useRef(swing);
+  const timeSigRef = useRef(timeSig);
   const droneRef = useRef(drone);
   const sustainRef = useRef(sustainMode);
   useEffect(() => {
@@ -107,6 +108,7 @@ export default function ProgressionPlayer({
     strumRef.current = strumMode;
     patternRef.current = pattern;
     swingRef.current = swing;
+    timeSigRef.current = timeSig;
     droneRef.current = drone;
     sustainRef.current = sustainMode;
     if (!drone && sustainMode === "off" && playing) void stopPad(); // skru av med én gang
@@ -116,14 +118,15 @@ export default function ProgressionPlayer({
         Tone.getTransport().swing = swing / 100;
       });
     }
-  }, [bpm, click, strumMode, pattern, swing, drone, sustainMode, playing]);
+  }, [bpm, click, strumMode, pattern, swing, timeSig, drone, sustainMode, playing]);
 
   // Selve avspillingen: Tone.Transport gir presis timing for klikk og strum,
   // Tone.getDraw() synkroniserer React-state (aktiv akkord) med lyden.
+  // Kun play/stopp (og ikke endringer underveis) får lov til å starte/stoppe
+  // transporten — alle innstillinger leses via refs inne i taktsløyfen.
   useEffect(() => {
     if (!playing) return;
     let cancelled = false;
-    const eighths = eighthsPerBar(timeSig);
     void (async () => {
       const Tone = await import("tone");
       if (cancelled) return;
@@ -136,6 +139,7 @@ export default function ProgressionPlayer({
       let eighth = 0;
       transport.scheduleRepeat((time) => {
         const prog = progressionRef.current; // alltid nyeste progresjon
+        const eighths = eighthsPerBar(timeSigRef.current); // alltid nyeste taktart
         const pos = eighth % eighths;
         const barStart = pos === 0;
         const index = Math.floor(eighth / eighths) % (prog.length || 1);
@@ -174,7 +178,7 @@ export default function ProgressionPlayer({
       });
       void stopPad();
     };
-  }, [playing, timeSig, onActiveChordChange]);
+  }, [playing, onActiveChordChange]);
 
   const toggle = () => {
     if (playing) {
