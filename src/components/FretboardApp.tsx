@@ -4,10 +4,12 @@ import { useCallback, useMemo, useState } from "react";
 import Fretboard, { type DisplayMode } from "./Fretboard";
 import ProgressionPlayer from "./ProgressionPlayer";
 import TabFetcher from "./TabFetcher";
+import CircleOfFifths from "./CircleOfFifths";
 import {
   colorForInterval,
   formatInterval,
   getChord,
+  parseProgression,
   qualityLabel,
   type ChordInfo,
 } from "@/lib/music";
@@ -32,6 +34,16 @@ export default function FretboardApp() {
     [],
   );
   const chord = useMemo(() => activeChord ?? getChord(input), [activeChord, input]);
+  const progressionChords = useMemo(
+    () => parseProgression(progressionText),
+    [progressionText],
+  );
+  // klikk på kvinthjulet -> legg akkorden til på slutten av progresjonen
+  const addChord = useCallback((symbol: string) => {
+    setProgressionText((prev) =>
+      prev.trim() ? `${prev.trim()} ${symbol}` : symbol,
+    );
+  }, []);
 
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
@@ -71,12 +83,17 @@ export default function FretboardApp() {
         )}
       </div>
 
-      {/* progresjonsspiller */}
-      <ProgressionPlayer
-        onActiveChordChange={handleActiveChord}
-        progressionText={progressionText}
-        onProgressionTextChange={setProgressionText}
-      />
+      {/* progresjonsspiller + kvinthjul side om side */}
+      <div className="flex w-full max-w-5xl flex-wrap items-start gap-4">
+        <div className="min-w-[300px] flex-1">
+          <ProgressionPlayer
+            onActiveChordChange={handleActiveChord}
+            progressionText={progressionText}
+            onProgressionTextChange={setProgressionText}
+          />
+        </div>
+        <CircleOfFifths onAddChord={addChord} chords={progressionChords} />
+      </div>
 
       {/* hent akkorder fra ultimate guitar */}
       <TabFetcher
