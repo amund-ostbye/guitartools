@@ -263,11 +263,20 @@ export function analyzeProgression(symbols: string[]): ProgressionAnalysis | nul
     c && key ? romanNumeralFor(c.symbol, tonicSymbol) : null,
   );
 
+  // Skalaer rangeres etter hvor stor andel av progresjonens akkordtoner de
+  // inneholder (≥70 %). Ren "alle toner må være med" er for strengt —
+  // f.eks. brukes D-pentaton helt fint over D A G Bm selv uten C#/G.
+  const total = pcs.size;
   const scales = key
-    ? CANDIDATE_SCALES.filter((st) => {
+    ? CANDIDATE_SCALES.map((st) => {
         const scalePcs = new Set(Scale.get(`${key.tonic} ${st}`).notes);
-        return [...pcs].every((p) => scalePcs.has(p));
+        const hits = [...pcs].filter((p) => scalePcs.has(p)).length;
+        return { st, coverage: total === 0 ? 0 : hits / total };
       })
+        .filter((s) => s.coverage >= 0.7)
+        .sort((a, b) => b.coverage - a.coverage)
+        .slice(0, 6)
+        .map((s) => s.st)
     : [];
 
   return { key, numerals, scales };
