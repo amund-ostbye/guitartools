@@ -9,7 +9,13 @@ import {
   parseProgression,
   type ChordInfo,
 } from "@/lib/music";
-import { playChordStrum, playClick, startPad, stopPad } from "@/lib/sound";
+import {
+  playBassNote,
+  playChordStrum,
+  playClick,
+  startPad,
+  stopPad,
+} from "@/lib/sound";
 
 const PRESETS = [
   "D A G Bm",
@@ -18,7 +24,21 @@ const PRESETS = [
   "Am F C G",
   "Em C G D",
 ];
-const BEATS_PER_CHORD = 4; // hver akkord varer én takt (4 slag)
+type TimeSig = "2/4" | "3/4" | "4/4" | "6/8";
+const TIME_SIGS: TimeSig[] = ["2/4", "3/4", "4/4", "6/8"];
+// hver akkord varer én takt; antall 8-deler per takt
+function eighthsPerBar(ts: TimeSig): number {
+  return ts === "6/8" ? 6 : parseInt(ts, 10) * 2;
+}
+
+// Strummemønstre over 8-deler i takten: x = strum, o = myk strum, b = bass, . = pause
+const PATTERNS: { id: string; label: string; steps: string }[] = [
+  { id: "bar", label: "Én strum i takten", steps: "x......." },
+  { id: "quarters", label: "Hver slag", steps: "x.x.x.x." },
+  { id: "1and3", label: "Slag 1 og 3", steps: "x...x..." },
+  { id: "ddu", label: "D-DU-UDU", steps: "x.xoxoxo" },
+  { id: "boomchick", label: "Boom-chick (bass–akkord)", steps: "b.xb.xb." },
+];
 
 type StrumMode = "off" | "triad" | "full";
 type SustainMode = "off" | "triad" | "full";
@@ -52,6 +72,9 @@ export default function ProgressionPlayer({
   const [bpm, setBpm] = useState(90);
   const [click, setClick] = useState(true);
   const [strumMode, setStrumMode] = useState<StrumMode>("triad");
+  const [pattern, setPattern] = useState("bar");
+  const [timeSig, setTimeSig] = useState<TimeSig>("4/4");
+  const [swing, setSwing] = useState(0);
   const [drone, setDrone] = useState(true);
   const [sustainMode, setSustainMode] = useState<SustainMode>("off");
   const [playing, setPlaying] = useState(false);
@@ -74,55 +97,72 @@ export default function ProgressionPlayer({
   const bpmRef = useRef(bpm);
   const clickRef = useRef(click);
   const strumRef = useRef(strumMode);
+  const patternRef = useRef(pattern);
+  const swingRef = useRef(swing);
   const droneRef = useRef(drone);
   const sustainRef = useRef(sustainMode);
   useEffect(() => {
     bpmRef.current = bpm;
     clickRef.current = click;
     strumRef.current = strumMode;
+    patternRef.current = pattern;
+    swingRef.current = swing;
     droneRef.current = drone;
     sustainRef.current = sustainMode;
     if (!drone && sustainMode === "off" && playing) void stopPad(); // skru av med én gang
     if (playing) {
       void import("tone").then((Tone) => {
         Tone.getTransport().bpm.value = bpm;
+        Tone.getTransport().swing = swing / 100;
       });
     }
-  }, [bpm, click, strumMode, drone, sustainMode, playing]);
+  }, [bpm, click, strumMode, pattern, swing, drone, sustainMode, playing]);
 
   // Selve avspillingen: Tone.Transport gir presis timing for klikk og strum,
   // Tone.getDraw() synkroniserer React-state (aktiv akkord) med lyden.
   useEffect(() => {
     if (!playing) return;
     let cancelled = false;
+    const eighths = eighthsPerBar(timeSig);
     void (async () => {
       const Tone = await import("tone");
       if (cancelled) return;
       await Tone.start();
       const transport = Tone.getTransport();
       transport.bpm.value = bpmRef.current;
+      transport.swing = swingRef.current / 100;
+      transport.swingSubdivision = "8n";
       transport.cancel(0);
-      let beat = 0;
+      let eighth = 0;
       transport.scheduleRepeat((time) => {
         const prog = progressionRef.current; // alltid nyeste progresjon
-        const barStart = beat % BEATS_PER_CHORD === 0;
+        const pos = eighth % eighths;
+        const barStart = pos === 0;
+        const index = Math.floor(eighth / eighths) % (prog.length || 1);
+        const symbol = prog[index];
         if (barStart && prog.length > 0) {
-          const index = Math.floor(beat / BEATS_PER_CHORD) % prog.length;
-          const symbol = prog[index];
           Tone.getDraw().schedule(() => {
             setActiveIndex(index);
             onActiveChordChange(getChord(symbol));
           }, time);
-          if (strumRef.current === "triad")
-            void playChordStrum(symbol, time, "triad");
-          else if (strumRef.current === "full")
-            void playChordStrum(symbol, time, "full");
           const padNotes = padNotesFor(symbol, droneRef.current, sustainRef.current);
           if (padNotes.length > 0) void startPad(padNotes, time);
         }
-        if (clickRef.current) void playClick(barStart, time);
-        beat += 1;
-      }, "4n");
+        // strummemønster (8-dels grid)
+        const mode = strumRef.current;
+        if (mode !== "off" && prog.length > 0) {
+          const steps = (
+            PATTERNS.find((p) => p.id === patternRef.current)?.steps ?? "x......."
+          ).slice(0, eighths);
+          const ch = steps[pos] ?? ".";
+          if (ch === "x" || ch === "o")
+            void playChordStrum(symbol, time, mode, ch === "o" ? 0.4 : 1);
+          else if (ch === "b") void playBassNote(symbol, time);
+        }
+        // klikk på hver slag (annen 8-del), accent ved taktstart
+        if (clickRef.current && pos % 2 === 0) void playClick(pos === 0, time);
+        eighth += 1;
+      }, "8n");
       transport.start(0);
     })();
     return () => {
@@ -134,7 +174,7 @@ export default function ProgressionPlayer({
       });
       void stopPad();
     };
-  }, [playing, onActiveChordChange]);
+  }, [playing, timeSig, onActiveChordChange]);
 
   const toggle = () => {
     if (playing) {
@@ -190,6 +230,32 @@ export default function ProgressionPlayer({
           <span className="w-10 font-mono text-sm">{bpm} BPM</span>
         </label>
         <label className="flex items-center gap-1.5 text-sm">
+          Taktart
+          <select
+            value={timeSig}
+            onChange={(e) => setTimeSig(e.target.value as TimeSig)}
+            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            {TIME_SIGS.map((ts) => (
+              <option key={ts} value={ts}>
+                {ts}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1.5 text-sm">
+          Swing
+          <input
+            type="range"
+            min={0}
+            max={70}
+            value={swing}
+            onChange={(e) => setSwing(Number(e.target.value))}
+            className="w-24"
+          />
+          <span className="w-8 font-mono text-xs">{swing}%</span>
+        </label>
+        <label className="flex items-center gap-1.5 text-sm">
           <input
             type="checkbox"
             checked={click}
@@ -207,6 +273,21 @@ export default function ProgressionPlayer({
             <option value="off">Av</option>
             <option value="triad">Triade</option>
             <option value="full">Full akkord</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-1.5 text-sm">
+          Mønster
+          <select
+            value={pattern}
+            onChange={(e) => setPattern(e.target.value)}
+            disabled={strumMode === "off"}
+            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            {PATTERNS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
           </select>
         </label>
         <label className="flex items-center gap-1.5 text-sm">

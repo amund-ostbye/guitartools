@@ -1,4 +1,8 @@
-import { chordNotesWithOctave, fullChordNotes } from "@/lib/music";
+import {
+  chordNotesWithOctave,
+  droneNotesFor,
+  fullChordNotes,
+} from "@/lib/music";
 import type { PolySynth, Synth } from "tone";
 
 let synth: PolySynth<Synth> | null = null;
@@ -50,6 +54,7 @@ export async function playChordStrum(
   symbol: string,
   time?: number,
   voicing: "triad" | "full" = "triad",
+  velocity = 1,
 ): Promise<void> {
   const Tone = await getTone();
   const notes =
@@ -65,8 +70,20 @@ export async function playChordStrum(
       note,
       duration,
       time !== undefined ? time + i * stagger : undefined,
+      velocity,
     );
   });
+}
+
+// Bass-slag: akkordens rot i 2. oktav (boom-chick-mønstre)
+export async function playBassNote(
+  symbol: string,
+  time?: number,
+): Promise<void> {
+  const Tone = await getTone();
+  const bass = droneNotesFor(symbol)[0]; // rot i 2. oktav
+  if (!bass) return;
+  getSynth(Tone).triggerAttackRelease(bass, "4n", time, 0.9);
 }
 
 // --- Vedvarende bakgrunnslyd (drone / akkord med sustain) ---
