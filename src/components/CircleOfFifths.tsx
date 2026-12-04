@@ -19,7 +19,11 @@ const R_IN = 42;
 
 function polar(r: number, deg: number): [number, number] {
   const rad = ((deg - 90) * Math.PI) / 180;
-  return [CX + r * Math.cos(rad), CY + r * Math.sin(rad)];
+  // Rund av til 3 desimaler: Math.cos/sin kan variere i siste ulp mellom
+  // JS-motorer (Node vs nettleser), og da blir path-d ulik -> hydration mismatch.
+  const x = Math.round((CX + r * Math.cos(rad)) * 1000) / 1000;
+  const y = Math.round((CY + r * Math.sin(rad)) * 1000) / 1000;
+  return [x, y];
 }
 
 // sti for et ringsegment (annular sector) mellom to radier og to vinkler
