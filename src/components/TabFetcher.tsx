@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { parseUgContent, parseUgSong, type UgTab } from "@/lib/ug";
 import { getChord } from "@/lib/music";
 
@@ -20,34 +20,6 @@ export default function TabFetcher({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<UgTab | null>(null);
   const [paste, setPaste] = useState("");
-  const [ytInput, setYtInput] = useState("");
-  const [ytInfo, setYtInfo] = useState<{
-    videoTitle?: string;
-    sequence: string[];
-    chords: string[];
-    error?: string;
-  } | null>(null);
-
-  // henter video-ID fra vanlige YouTube-URL-formater
-  const ytId =
-    ytInput.match(
-      /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/,
-    )?.[1] ?? null;
-
-  // prøv å hente akkorder fra videobeskrivelsen når en video-lenke er limt inn
-  useEffect(() => {
-    if (!ytId) return;
-    let cancelled = false;
-    void fetch(`/api/yt?id=${ytId}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelled) setYtInfo(d);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [ytId]);
 
   const fetchTab = async () => {
     setLoading(true);
@@ -181,74 +153,6 @@ export default function TabFetcher({
           </div>
         </div>
       )}
-
-      {/* YouTube: søkelenke for hentet låt + innebygd spiller for limt lenke */}
-      <div className="flex flex-col gap-2">
-        {result && (
-          <a
-            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${result.title} ${result.artist}`.trim())}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-          >
-            🔍 Søk etter «{result.title}» på YouTube
-          </a>
-        )}
-        <label htmlFor="yt-url" className="text-sm font-medium">
-          YouTube-video (lim inn lenke for å spille av den her)
-        </label>
-        <input
-          id="yt-url"
-          value={ytInput}
-          onChange={(e) => {
-            setYtInput(e.target.value);
-            if (!e.target.value) setYtInfo(null);
-          }}
-          placeholder="https://www.youtube.com/watch?v=…"
-          className="w-96 max-w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
-        />
-        {ytId && (
-          <iframe
-            className="aspect-video w-full max-w-2xl rounded-lg border border-zinc-200 dark:border-zinc-800"
-            src={`https://www.youtube-nocookie.com/embed/${ytId}`}
-            title="YouTube-video"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        )}
-        {ytInfo?.error && (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            {ytInfo.error}
-          </p>
-        )}
-        {ytInfo && ytInfo.sequence.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm">
-              Fant {ytInfo.sequence.length} akkorder i beskrivelsen til «
-              {ytInfo.videoTitle}» — klikk på en for å se den på halsen:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {ytInfo.chords.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => onChordSelect(c)}
-                  className="rounded-md border border-zinc-300 bg-zinc-50 px-2.5 py-1 font-mono text-sm transition-colors hover:bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            <div>
-              <button
-                onClick={() => onUseProgression(ytInfo.sequence)}
-                className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-              >
-                Bruk hele progresjonen ({ytInfo.sequence.length} akkorder)
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
 
       <details className="text-sm">
         <summary className="cursor-pointer text-zinc-500 dark:text-zinc-400">

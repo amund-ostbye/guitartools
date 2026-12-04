@@ -4,8 +4,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 Interaktivt gripebrett for å lære improvisasjon: velg akkord eller akkordprogresjon
 (f.eks. hentet fra Ultimate Guitar via URL), se triaden over hele halsen, og spill
-med klikk / strum / drone / sustain (Tone.js). YouTube-videoer kan embeddes, og
-akkorder kan hentes fra videobeskrivelsen.
+med klikk / strum / drone / sustain (Tone.js).
 
 ### Oppsett
 
@@ -13,10 +12,6 @@ akkorder kan hentes fra videobeskrivelsen.
 npm install
 npm run dev   # http://localhost:3000
 ```
-
-Valgfritt: legg `YOUTUBE_API_KEY=<din-nøkkel>` i `.env.local` (se `.env.example`)
-for å hente akkorder fra YouTube-videobeskrivelser via `/api/yt`. Restart dev-serveren
-etter endring. Alt fungerer uten nøkkel også.
 
 ## Getting Started
 
