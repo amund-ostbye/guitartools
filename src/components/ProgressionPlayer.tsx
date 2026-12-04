@@ -62,6 +62,13 @@ export default function ProgressionPlayer({
     () => parseProgression(progressionText),
     [progressionText],
   );
+  // Progresjonen leses via ref inne i avspillingen, slik at redigering av
+  // progresjonsfeltet under avspilling IKKE stopper transporten — neste takt
+  // bruker bare den nye progresjonen.
+  const progressionRef = useRef(progression);
+  useEffect(() => {
+    progressionRef.current = progression;
+  }, [progression]);
 
   // Referanser slik at lyd-effekten ikke starter på nytt ved små endringer
   const bpmRef = useRef(bpm);
@@ -86,7 +93,7 @@ export default function ProgressionPlayer({
   // Selve avspillingen: Tone.Transport gir presis timing for klikk og strum,
   // Tone.getDraw() synkroniserer React-state (aktiv akkord) med lyden.
   useEffect(() => {
-    if (!playing || progression.length === 0) return;
+    if (!playing) return;
     let cancelled = false;
     void (async () => {
       const Tone = await import("tone");
@@ -97,10 +104,11 @@ export default function ProgressionPlayer({
       transport.cancel(0);
       let beat = 0;
       transport.scheduleRepeat((time) => {
+        const prog = progressionRef.current; // alltid nyeste progresjon
         const barStart = beat % BEATS_PER_CHORD === 0;
-        if (barStart) {
-          const index = Math.floor(beat / BEATS_PER_CHORD) % progression.length;
-          const symbol = progression[index];
+        if (barStart && prog.length > 0) {
+          const index = Math.floor(beat / BEATS_PER_CHORD) % prog.length;
+          const symbol = prog[index];
           Tone.getDraw().schedule(() => {
             setActiveIndex(index);
             onActiveChordChange(getChord(symbol));
@@ -119,15 +127,14 @@ export default function ProgressionPlayer({
     })();
     return () => {
       cancelled = true;
-      // Merk: vi nullstiller IKKE aktiv akkord her — ved endring av progresjonen
-      // under avspilling skal halsen beholde siste akkord til neste takt.
+      // Merk: vi nullstiller IKKE aktiv akkord her — ved stopp gjøres det i toggle().
       void import("tone").then((Tone) => {
         Tone.getTransport().stop();
         Tone.getTransport().cancel(0);
       });
       void stopPad();
     };
-  }, [playing, progression, onActiveChordChange]);
+  }, [playing, onActiveChordChange]);
 
   const toggle = () => {
     if (playing) {
@@ -237,10 +244,11 @@ export default function ProgressionPlayer({
             {symbol}
           </span>
         ))}
-        {playing && activeIndex !== null && (
+        {playing && activeIndex !== null && progression.length > 0 && (
           <span className="text-sm text-zinc-600 dark:text-zinc-400">
-            nå spilles <b>{progression[activeIndex]}</b> ({activeIndex + 1}/
-            {progression.length})
+            nå spilles{" "}
+            <b>{progression[activeIndex % progression.length]}</b> (
+            {(activeIndex % progression.length) + 1}/{progression.length})
           </span>
         )}
       </div>
