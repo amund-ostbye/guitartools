@@ -46,9 +46,15 @@ type Props = {
   chord: ChordInfo | null;
   displayMode: DisplayMode;
   onNoteClick: (note: string) => void;
+  scaleNotes?: string[] | null; // pitch classes i valgt skala (hule sirkler)
 };
 
-export default function Fretboard({ chord, displayMode, onNoteClick }: Props) {
+export default function Fretboard({
+  chord,
+  displayMode,
+  onNoteClick,
+  scaleNotes,
+}: Props) {
   return (
     <svg
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -139,6 +145,22 @@ export default function Fretboard({ chord, displayMode, onNoteClick }: Props) {
           const cy = stringY(row);
 
           if (!interval) {
+            if (scaleNotes?.includes(pc)) {
+              // skala-tone (ikke i akkorden) — hul sirkel
+              return (
+                <circle
+                  key={`${stringIndex}-${fret}`}
+                  cx={cx}
+                  cy={cy}
+                  r={9}
+                  className="cursor-pointer fill-white/70 stroke-zinc-500 hover:fill-white dark:fill-zinc-900/70 dark:stroke-zinc-400 dark:hover:fill-zinc-800"
+                  strokeWidth={1.5}
+                  onClick={() => onNoteClick(note)}
+                >
+                  <title>{note} (skala)</title>
+                </circle>
+              );
+            }
             // vanlig tone — liten, anonym prikk
             return (
               <circle

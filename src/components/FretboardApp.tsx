@@ -11,6 +11,9 @@ import {
   getChord,
   parseProgression,
   qualityLabel,
+  scaleLabel,
+  scaleNotesFor,
+  scalesForChord,
   type ChordInfo,
 } from "@/lib/music";
 import { playNote } from "@/lib/sound";
@@ -27,6 +30,7 @@ export default function FretboardApp() {
   const [input, setInput] = useState("D");
   const [progressionText, setProgressionText] = useState("D A G Bm");
   const [tonic, setTonic] = useState("C"); // toneart (1'er) valgt i kvinthjulet
+  const [scaleType, setScaleType] = useState<string | null>(null); // valgt skala
   const [displayMode, setDisplayMode] = useState<DisplayMode>("both");
   // aktiv akkord fra progresjonsspilleren — styrer halsen mens den spiller
   const [activeChord, setActiveChord] = useState<ChordInfo | null>(null);
@@ -35,6 +39,17 @@ export default function FretboardApp() {
     [],
   );
   const chord = useMemo(() => activeChord ?? getChord(input), [activeChord, input]);
+  // passende skalaer for gjeldende akkord + ev. valgt skala
+  const scaleOptions = useMemo(
+    () => (chord ? scalesForChord(chord.symbol) : []),
+    [chord],
+  );
+  const effectiveScale =
+    scaleType && scaleOptions.includes(scaleType) ? scaleType : null;
+  const scaleNotes = useMemo(
+    () => (chord && effectiveScale ? scaleNotesFor(chord.root, effectiveScale) : null),
+    [chord, effectiveScale],
+  );
   const progressionChords = useMemo(
     () => parseProgression(progressionText),
     [progressionText],
@@ -113,8 +128,8 @@ export default function FretboardApp() {
         activeSymbol={chord?.symbol ?? null}
       />
 
-      {/* visningsmodus */}
-      <div className="flex items-center gap-2">
+      {/* visningsmodus + skalavelger */}
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">Vis på halsen:</span>
         <div className="flex overflow-hidden rounded-lg border border-zinc-300 dark:border-zinc-700">
           {MODES.map((mode) => (
@@ -131,6 +146,27 @@ export default function FretboardApp() {
             </button>
           ))}
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          Skala
+          <select
+            value={effectiveScale ?? ""}
+            onChange={(e) => setScaleType(e.target.value || null)}
+            disabled={!chord}
+            className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            <option value="">Ingen</option>
+            {scaleOptions.map((t) => (
+              <option key={t} value={t}>
+                {chord?.root} {scaleLabel(t)}
+              </option>
+            ))}
+          </select>
+          {scaleNotes && (
+            <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+              {scaleNotes.join(" ")}
+            </span>
+          )}
+        </label>
       </div>
 
       {/* gjeldende akkord, stor og tydelig */}
@@ -164,6 +200,7 @@ export default function FretboardApp() {
         chord={chord}
         displayMode={displayMode}
         onNoteClick={(note) => void playNote(note)}
+        scaleNotes={scaleNotes}
       />
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
@@ -175,6 +212,10 @@ export default function FretboardApp() {
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-full bg-[#f59e0b]" /> kvint (5)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-3 rounded-full border-2 border-zinc-500 bg-white/70 dark:bg-zinc-900/70" />{" "}
+          skala-tone
         </span>
         <span className="ml-auto">Klikk på en prikk for å høre noten 🔊</span>
       </div>

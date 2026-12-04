@@ -1,4 +1,4 @@
-import { Chord, Interval, Note } from "tonal";
+import { Chord, Interval, Note, Scale } from "tonal";
 
 // Standard stemming på gitar, fra tykk E til tynn e:
 // index 0 = E2 (lavest), index 5 = E4 (tynn e, høyest)
@@ -165,6 +165,55 @@ export function droneNotesFor(symbol: string): string[] {
   return [Note.fromMidi(rootMidi), Note.fromMidi(fifthMidi)].filter(
     (n): n is string => n !== null,
   );
+}
+
+// Passende skalaer for en akkord, basert på kvalitet/type (f.eks. dur -> dur, lydisk, miksolydisk)
+export function scalesForChord(symbol: string): string[] {
+  const chord = getChord(symbol);
+  if (!chord) return [];
+  const t = chord.type;
+  if (chord.quality === "Minor")
+    return ["dorian", "minor", "phrygian", "minor pentatonic"];
+  if (chord.quality === "Diminished")
+    return ["locrian", "half-whole diminished", "whole tone"];
+  if (chord.quality === "Augmented")
+    return ["whole tone", "lydian augmented"];
+  if (t.includes("dominant"))
+    return ["mixolydian", "lydian dominant", "major blues", "minor pentatonic"];
+  if (t.includes("suspended"))
+    return ["mixolydian", "major pentatonic", "minor pentatonic"];
+  if (t.includes("seventh")) return ["major", "lydian", "major pentatonic"];
+  return ["major", "lydian", "mixolydian", "major pentatonic"];
+}
+
+// Tonene (pitch classes) i en skala, f.eks. ("D", "major") -> ["D","E","F#","G","A","B","C#"]
+export function scaleNotesFor(tonic: string, scaleType: string): string[] {
+  const scale = Scale.get(`${tonic} ${scaleType}`);
+  return scale.empty ? [] : scale.notes;
+}
+
+const SCALE_LABELS_NO: Record<string, string> = {
+  major: "dur",
+  minor: "naturlig moll",
+  dorian: "dorisk",
+  phrygian: "frygisk",
+  lydian: "lydisk",
+  mixolydian: "miksolydisk",
+  locrian: "lokrisk",
+  "major pentatonic": "dur-pentaton",
+  "minor pentatonic": "moll-pentaton",
+  "major blues": "dur-blues",
+  "minor blues": "moll-blues",
+  "lydian dominant": "lydisk dominant",
+  "half-whole diminished": "halvhel-dim",
+  "whole tone": "heltonetone",
+  "lydian augmented": "lydisk forstørret",
+  "harmonic minor": "harmonisk moll",
+  "melodic minor": "melodisk moll",
+};
+
+export function scaleLabel(scaleType: string): string {
+  return SCALE_LABELS_NO[scaleType] ?? scaleType;
 }
 
 // Romertall for en akkord relativt en toneart (1'er), diatonisk:
