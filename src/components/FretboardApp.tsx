@@ -64,13 +64,13 @@ export default function FretboardApp() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="f.eks. D, Bm, F#maj7"
-            className="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+            className="w-32 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 font-mono text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
           />
           {QUICK_CHORDS.map((c) => (
             <button
               key={c}
               onClick={() => setInput(c)}
-              className={`rounded-lg border px-3 py-2 font-mono text-sm transition-colors ${
+              className={`rounded-md border px-2 py-1 font-mono text-xs transition-colors ${
                 input === c
                   ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-black"
                   : "border-zinc-300 bg-white hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"

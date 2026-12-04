@@ -10,12 +10,12 @@ const MINORS = [
   "Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "Bbm", "Fm", "Cm", "Gm", "Dm",
 ];
 
-const SIZE = 260;
+const SIZE = 340;
 const CX = SIZE / 2;
 const CY = SIZE / 2;
-const R_OUT = 122;
-const R_MID = 80;
-const R_IN = 42;
+const R_OUT = 150;
+const R_MID = 100;
+const R_IN = 55;
 
 function polar(r: number, deg: number): [number, number] {
   const rad = ((deg - 90) * Math.PI) / 180;
@@ -67,9 +67,11 @@ export default function CircleOfFifths({
       const a0 = i * 30 + 2;
       const a1 = (i + 1) * 30 - 2;
       const mid = (a0 + a1) / 2;
-      const [lx, ly] = polar((rOuter + rInner) / 2, mid);
+      // akkordnavn ligger YTTERST i ringen, romertall-badge INNERST — da overlapper de ikke
+      const labelR = rOuter - (major ? 14 : 12);
+      const badgeR = rInner + 12;
+      const [lx, ly] = polar(labelR, mid);
       const numeral = romanNumeralFor(symbol, tonic);
-      const badgeR = major ? rOuter - 15 : rInner + 15;
       const [bx, by] = polar(badgeR, mid);
       const active = inProgression(symbol);
       const tonicActive = isTonic(symbol);
@@ -165,30 +167,30 @@ export default function CircleOfFifths({
         ))}
       </div>
 
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-60 w-60 sm:h-64 sm:w-64">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-72 w-72 sm:h-80 sm:w-80">
         {renderRing(MAJORS, R_OUT, R_MID, true)}
         {renderRing(MINORS, R_MID, R_IN, false)}
         <circle
           cx={CX}
           cy={CY}
-          r={R_IN - 8}
+          r={R_IN - 10}
           className="fill-white stroke-zinc-200 dark:fill-zinc-900 dark:stroke-zinc-800"
         />
         <text
           x={CX}
-          y={CY - 6}
+          y={CY - 8}
           textAnchor="middle"
           dominantBaseline="central"
-          className="fill-zinc-800 text-lg font-bold dark:fill-zinc-100"
+          className="fill-zinc-800 text-xl font-bold dark:fill-zinc-100"
         >
           {tonicChord?.symbol ?? tonic}
         </text>
         <text
           x={CX}
-          y={CY + 12}
+          y={CY + 14}
           textAnchor="middle"
           dominantBaseline="central"
-          className="fill-zinc-400 text-[10px] dark:fill-zinc-500"
+          className="fill-zinc-400 text-[11px] dark:fill-zinc-500"
         >
           {tonicChord ? qualityLabel(tonicChord) : ""}
         </text>
