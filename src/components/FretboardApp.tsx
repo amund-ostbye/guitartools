@@ -89,7 +89,11 @@ export default function FretboardApp() {
           {QUICK_CHORDS.map((c) => (
             <button
               key={c}
-              onClick={() => setInput(c)}
+              onClick={() => {
+                setInput(c);
+                addChord(c);
+              }}
+              title="Velg akkord og legg til i progresjonen"
               className={`rounded-md border px-2 py-1 font-mono text-xs transition-colors ${
                 input === c
                   ? "border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-black"
@@ -100,6 +104,10 @@ export default function FretboardApp() {
             </button>
           ))}
         </div>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          Klikk på en akkord for å vise den på halsen og legge den til i
+          progresjonen.
+        </p>
         {!chord && (
           <p className="text-sm text-red-600 dark:text-red-400">
             {input.trim().split(/[\s,]+/).filter(Boolean).length > 1
