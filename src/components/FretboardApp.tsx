@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+
+import { useLocalStorageState } from "@/lib/useLocalStorage";
 import Fretboard, { type DisplayMode } from "./Fretboard";
 import ProgressionPlayer from "./ProgressionPlayer";
 import TabFetcher from "./TabFetcher";
@@ -28,11 +30,21 @@ const MODES: { id: DisplayMode; label: string }[] = [
 ];
 
 export default function FretboardApp() {
-  const [input, setInput] = useState("D");
-  const [progressionText, setProgressionText] = useState("D A G Bm");
-  const [tonic, setTonic] = useState("C"); // toneart (1'er) valgt i kvinthjulet
-  const [scaleType, setScaleType] = useState<string | null>(null); // valgt skala
-  const [displayMode, setDisplayMode] = useState<DisplayMode>("both");
+  // progresjon og innstillinger lagres i localStorage slik at de overlever refresh (GUITA-9)
+  const [input, setInput] = useLocalStorageState("guitartools.input", "D");
+  const [progressionText, setProgressionText] = useLocalStorageState(
+    "guitartools.progression",
+    "D A G Bm",
+  );
+  const [tonic, setTonic] = useLocalStorageState("guitartools.tonic", "C"); // toneart (1'er) valgt i kvinthjulet
+  const [scaleType, setScaleType] = useLocalStorageState<string | null>(
+    "guitartools.scaleType",
+    null,
+  ); // valgt skala
+  const [displayMode, setDisplayMode] = useLocalStorageState<DisplayMode>(
+    "guitartools.displayMode",
+    "both",
+  );
   // aktiv akkord fra progresjonsspilleren — styrer halsen mens den spiller
   const [activeChord, setActiveChord] = useState<ChordInfo | null>(null);
   const handleActiveChord = useCallback(
@@ -60,16 +72,22 @@ export default function FretboardApp() {
     [progressionChords],
   );
   // klikk på kvinthjulet -> legg akkorden til på slutten av progresjonen
-  const addChord = useCallback((symbol: string) => {
-    setProgressionText((prev) =>
-      prev.trim() ? `${prev.trim()} ${symbol}` : symbol,
-    );
-  }, []);
+  const addChord = useCallback(
+    (symbol: string) => {
+      setProgressionText((prev) =>
+        prev.trim() ? `${prev.trim()} ${symbol}` : symbol,
+      );
+    },
+    [setProgressionText],
+  );
   // velg som 1'er -> sett toneart og vis akkorden på halsen
-  const selectTonic = useCallback((symbol: string) => {
-    setTonic(symbol);
-    setInput(symbol);
-  }, []);
+  const selectTonic = useCallback(
+    (symbol: string) => {
+      setTonic(symbol);
+      setInput(symbol);
+    },
+    [setTonic, setInput],
+  );
 
   return (
     <div className="flex w-full max-w-5xl flex-col gap-6">
