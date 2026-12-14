@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import { useLocalStorageState } from "@/lib/useLocalStorage";
 import {
   chordNotesWithOctave,
   droneNotesFor,
@@ -69,14 +71,27 @@ export default function ProgressionPlayer({
   progressionText,
   onProgressionTextChange,
 }: Props) {
-  const [bpm, setBpm] = useState(90);
-  const [click, setClick] = useState(true);
-  const [strumMode, setStrumMode] = useState<StrumMode>("triad");
-  const [pattern, setPattern] = useState("bar");
-  const [timeSig, setTimeSig] = useState<TimeSig>("4/4");
-  const [swing, setSwing] = useState(0);
-  const [drone, setDrone] = useState(true);
-  const [sustainMode, setSustainMode] = useState<SustainMode>("off");
+  // innstillinger lagres i localStorage slik at de overlever refresh (GUITA-9)
+  const [bpm, setBpm] = useLocalStorageState("guitartools.bpm", 90);
+  const [click, setClick] = useLocalStorageState("guitartools.click", true);
+  const [strumMode, setStrumMode] = useLocalStorageState<StrumMode>(
+    "guitartools.strumMode",
+    "triad",
+  );
+  const [pattern, setPattern] = useLocalStorageState(
+    "guitartools.pattern",
+    "bar",
+  );
+  const [timeSig, setTimeSig] = useLocalStorageState<TimeSig>(
+    "guitartools.timeSig",
+    "4/4",
+  );
+  const [swing, setSwing] = useLocalStorageState("guitartools.swing", 0);
+  const [drone, setDrone] = useLocalStorageState("guitartools.drone", true);
+  const [sustainMode, setSustainMode] = useLocalStorageState<SustainMode>(
+    "guitartools.sustainMode",
+    "off",
+  );
   const [playing, setPlaying] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
